@@ -1,10 +1,23 @@
 """
-Hideout v0.1
+Hideout v0.2
 
 Support for private discord bot used with friends.
+
+https://github.com/Qzphs/hideout
 """
 
-__all__ = ["bot", "command", "event", "Function", "function", "on_quit", "whitelist"]
+__all__ = [
+    "bot",
+    "command",
+    "event",
+    "Function",
+    "function",
+    "Interaction",
+    "Message",
+    "on_quit",
+    "SlashCommand",
+    "whitelist",
+]
 
 
 import argparse
@@ -72,6 +85,65 @@ def event(func: Callable[[], Awaitable[None]]):
         bot.event(func)
 
 
+class Interaction:
+    """
+    Provide a uniform interface for responding to users.
+
+    The bot could respond to either a normal message sent in a channel
+    or a slash command. The callback function should instantiate a
+    subclass and send messages through that instance.
+    """
+
+    @property
+    def channel(self) -> discord.TextChannel:
+        raise NotImplementedError
+
+    @property
+    def user(self) -> discord.User:
+        raise NotImplementedError
+
+    async def reply(self, text: str):
+        raise NotImplementedError
+
+
+class Message(Interaction):
+    """Interaction subclass for responding to normal messages."""
+
+    def __init__(self, message: discord.Message):
+        super().__init__()
+        self.message = message
+
+    @property
+    def channel(self):
+        return self.message.channel
+
+    @property
+    def user(self):
+        return self.message.author
+
+    async def reply(self, text: str):
+        await self.message.channel.send(text)
+
+
+class SlashCommand(Interaction):
+    """Interaction subclass for responding to slash commands."""
+
+    def __init__(self, interaction: discord.Interaction):
+        super().__init__()
+        self.interaction = interaction
+
+    @property
+    def channel(self):
+        return self.interaction.channel
+
+    @property
+    def user(self):
+        return self.interaction.user
+
+    async def reply(self, text: str):
+        await self.interaction.response.send_message(text)
+
+
 Function = Callable[..., Awaitable[None]]
 
 
@@ -89,18 +161,16 @@ def function(callback: Function):
     """
 
     @functools.wraps(callback)
-    async def wrapper(interaction: discord.Interaction, *args, **kwargs):
+    async def wrapper(interaction: Interaction, *args, **kwargs):
         try:
             if interaction.user not in whitelist:
-                await interaction.response.send_message(
+                await interaction.reply(
                     "You can't use commands. (Ask to be added to the whitelist?)"
                 )
                 return
             await callback(interaction, *args, **kwargs)
         except Exception as error:
-            await interaction.response.send_message(
-                f"{error.__class__.__name__}: {error}"
-            )
+            await interaction.reply(f"{error.__class__.__name__}: {error}")
 
     return wrapper
 
@@ -116,10 +186,10 @@ def on_quit(callback: Function):
 
 
 @function
-async def quit(interaction: discord.Interaction):
+async def quit(interaction: Interaction):
     for quit_hook in _quit_hooks:
         await quit_hook()
-    await interaction.response.send_message(":koala:")
+    await interaction.reply(":koala:")
     await bot.close()
 
 
@@ -128,4 +198,4 @@ async def quit(interaction: discord.Interaction):
     description="Stop running the bot.",
 )
 async def quit_discord(interaction: discord.Interaction):
-    await quit(interaction)
+    await quit(SlashCommand(interaction))
