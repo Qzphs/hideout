@@ -11,7 +11,3 @@ This code assumes the existence of a `bot.json` file with the following structur
     ]
 }
 ```
-
-Hideout is used by the following projects:
-
-- [Wavelength](https://github.com/Qzphs/wavelength)

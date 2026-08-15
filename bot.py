@@ -5,9 +5,14 @@ import discord
 import hideout
 
 
-@hideout.function
-async def roll(interaction: hideout.Interaction):
-    await interaction.reply(f"Your random number is {random.randint(1, 6)}")
+@hideout.command(
+    name="echo",
+    description="Repeat after you.",
+)
+async def echo_command(interaction: discord.Interaction, message: str):
+    async with hideout.SlashCommand(interaction) as command:
+        await command.require_whitelisted()
+        await command.respond(message)
 
 
 @hideout.command(
@@ -15,7 +20,9 @@ async def roll(interaction: hideout.Interaction):
     description="Generate a random number between 1 and 6.",
 )
 async def roll_command(interaction: discord.Interaction):
-    await roll(hideout.SlashCommand(interaction))
+    async with hideout.SlashCommand(interaction) as command:
+        await command.require_whitelisted()
+        await command.respond(f"Your random number is {random.randint(1, 6)}")
 
 
 hideout.bot.run()
